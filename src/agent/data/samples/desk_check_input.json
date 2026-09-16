@@ -1,0 +1,15 @@
+{
+  "submission": {
+    "submission_id": "JIP-2026-001",
+    "title": "Klasifikasi Penyakit Daun Padi Menggunakan Convolutional Neural Network",
+    "abstract": "Penelitian ini mengusulkan metode klasifikasi penyakit daun padi berbasis deep learning menggunakan Convolutional Neural Network. Tujuan penelitian adalah membangun model yang mampu mengenali jenis penyakit daun padi secara otomatis dari citra digital. Metode yang digunakan meliputi pengumpulan dataset citra, praproses berupa augmentasi data, serta pelatihan arsitektur CNN. Hasil pengujian menunjukkan akurasi sebesar 94 persen pada data uji, lebih tinggi dibandingkan metode baseline. Kesimpulan penelitian ini adalah pendekatan CNN efektif untuk deteksi penyakit daun padi dan dapat dikembangkan menjadi sistem pemantauan pertanian.",
+    "keywords": ["deep learning", "CNN", "klasifikasi citra", "penyakit padi"],
+    "authors": [
+      { "name": "Budi Santoso", "affiliation": "Politeknik Negeri Malang", "email": "budi@polinema.ac.id" }
+    ],
+    "body_text": "Pendahuluan ... Metode ... Hasil ... Kesimpulan ... Daftar Pustaka ...",
+    "sections": ["Pendahuluan", "Metode", "Hasil", "Kesimpulan", "Daftar Pustaka"],
+    "references_count": 18,
+    "similarity_percent": 12.0
+  }
+}

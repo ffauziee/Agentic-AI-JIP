@@ -1,0 +1,15 @@
+{
+  "submission": {
+    "submission_id": "JIP-2026-002",
+    "title": "Pengaruh Suhu Reaksi terhadap Sintesis Nanopartikel Perak",
+    "abstract": "Studi ini membahas pengaruh suhu terhadap proses sintesis nanopartikel perak. Nanopartikel disintesis dengan metode reduksi kimia pada berbagai variasi suhu.",
+    "keywords": ["nanopartikel", "kimia"],
+    "authors": [
+      { "name": "Siti Aminah", "affiliation": "Universitas Lain", "email": "siti@univ.ac.id" }
+    ],
+    "body_text": "Pendahuluan ... Metode ... Hasil ...",
+    "sections": ["Pendahuluan", "Metode", "Hasil"],
+    "references_count": 3,
+    "similarity_percent": 5.0
+  }
+}
