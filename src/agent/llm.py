@@ -22,10 +22,10 @@ _SUPPORTED_METHODS: tuple[str, ...] = ("function_calling", "json_mode", "json_sc
 
 def _api_key() -> SecretStr | None:
     """Return the API key as a ``SecretStr`` or ``None`` when empty."""
-    if not settings.llm_api_key:
+    value = settings.llm_api_key.get_secret_value()
+    if not value:
         return None
-    return SecretStr(settings.llm_api_key)
-
+    return settings.llm_api_key
 
 def get_chat_model() -> BaseChatModel:
     """Return a chat model according to ``settings.llm_provider``."""

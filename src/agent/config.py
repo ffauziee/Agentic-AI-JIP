@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from pydantic import SecretStr
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,9 +21,9 @@ class Settings(BaseSettings):
     )
 
     llm_provider: str = "deepseek"
-    llm_model: str = "deepseek-chat"
+    llm_model: str = "deepseek-flash"
     llm_base_url: str = "https://api.deepseek.com"
-    llm_api_key: str = ""
+    llm_api_key: SecretStr = SecretStr("")
     llm_temperature: float = 0.0
     llm_structured_method: str = "auto"
 
