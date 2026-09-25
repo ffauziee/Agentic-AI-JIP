@@ -1,26 +1,25 @@
-# Author Guidelines
+# Author Guidelines JIP
 
-## Struktur Naskah
+Sumber publik:
 
-Naskah wajib memuat bagian-bagian berikut secara berurutan:
+- https://jurnal.polinema.ac.id/index.php/jip/author-guidelines-2
+- https://jurnal.polinema.ac.id/index.php/jip/about/submissions
 
-1. Judul
-2. Abstrak (100-250 kata)
-3. Kata kunci (minimal 3 kata)
-4. Pendahuluan
-5. Metode
-6. Hasil
-7. Kesimpulan
-8. Daftar Pustaka
+## Kepatuhan Submission yang Diperiksa Otomatis
 
-## Metadata
+1. Judul maksimal 10 kata.
+2. Abstrak terdiri dari 200–250 kata dan memuat tujuan, metode, serta hasil.
+3. Kata kunci terdiri dari 3–6 frasa.
+4. Nama, afiliasi, dan email seluruh penulis harus dicantumkan.
+5. Naskah memuat Pendahuluan, Metode, Hasil dan Pembahasan, Kesimpulan, serta Daftar Pustaka.
+6. Daftar pustaka minimal 15 referensi sesuai template JIP yang ditautkan.
+7. Batas similarity maksimal 20% berdasarkan halaman Peer Review Process.
 
-- Abstrak harus merangkum tujuan, metode, hasil, dan kesimpulan.
-- Kata kunci minimal 3 kata yang menggambarkan topik.
-- Daftar pustaka minimal 5 referensi.
-- Nama dan afiliasi seluruh penulis wajib dicantumkan.
+## Aturan yang Belum Menjadi Pemeriksaan Otomatis
 
-## Similarity
+Ketentuan format visual dokumen, gaya APA, usia referensi lima tahun terakhir,
+dan proporsi minimal 80% pustaka primer belum diperiksa otomatis pada tahap ini.
+Aturan tersebut memerlukan ekstraksi DOCX dan/atau konfirmasi editor.
 
-Batas kesamaan (similarity) maksimum adalah 20%. Naskah yang melebihi batas
-tersebut wajib diperiksa ulang oleh editor.
+Ketidaksesuaian persyaratan menghasilkan rekomendasi perbaikan, bukan keputusan
+penerimaan atau penolakan otomatis.

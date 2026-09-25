@@ -8,13 +8,16 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from ..llm import get_structured_runnable
 from .knowledge import get_retriever
-from .llm import get_structured_runnable
 from .prompts import SCOPE_ASSESSMENT_SYSTEM, build_scope_prompt
 from .rules import normalize_scope_areas, run_deterministic_checks
 from .schemas import (
+    CheckStatus,
     DeskCheckAssessment,
     DeskCheckReport,
+    EditorialDecision,
+    RecommendationType,
     RuleCheckResults,
     Submission,
 )
@@ -32,7 +35,7 @@ def _submission(state: State) -> Submission:
         raise ValueError(
             "Input 'submission' wajib diisi. Pada panel Input Studio, pilih "
             "'View Raw' lalu tempel JSON berbentuk {\"submission\": {...}} "
-            "(contoh: src/agent/data/samples/desk_check_input.json)."
+            "(contoh: src/agent/data/samples)."
         )
     value: object = state["submission"]
     if isinstance(value, Submission):
@@ -102,24 +105,42 @@ def llm_assess(state: State) -> dict[str, Any]:
 
 def _build_recommendation(
     assessment: DeskCheckAssessment, rule_results: RuleCheckResults
-) -> str:
-    """Compose a plain-language recommendation from rule and LLM findings."""
-    issues: list[str] = []
-    if rule_results.similarity_flag:
-        issues.append("similarity melebihi 20%")
+) -> tuple[RecommendationType, str]:
+    """Compose a non-binding recommendation from rule and LLM findings."""
     if not assessment.scope_match:
-        issues.append("di luar scope JIP")
+        return (
+            RecommendationType.CONSIDER_DESK_REJECTION,
+            "Pertimbangkan penolakan pada tahap desk review karena naskah "
+            "terindikasi di luar scope JIP. Keputusan akhir berada pada editor.",
+        )
+
+    if rule_results.similarity_flag or not rule_results.metadata_complete:
+        return (
+            RecommendationType.REQUEST_CORRECTION,
+            "Minta perbaikan atas temuan kepatuhan sebelum naskah dilanjutkan. "
+            "Keputusan akhir berada pada editor.",
+        )
+
     if rule_results.template_compliance.value != "compliant":
-        issues.append("template belum lengkap")
-    if not rule_results.metadata_complete:
-        issues.append("metadata belum lengkap")
+        return (
+            RecommendationType.REQUEST_CORRECTION,
+            "Minta perbaikan bagian wajib sebelum naskah dilanjutkan. "
+            "Keputusan akhir berada pada editor.",
+        )
 
-    if not issues:
-        return "Lanjut ke tahap review."
+    if any(
+        finding.status == CheckStatus.NOT_CHECKED for finding in rule_results.findings
+    ):
+        return (
+            RecommendationType.MANUAL_REVIEW_REQUIRED,
+            "Data pemeriksaan belum lengkap; editor perlu melakukan pemeriksaan manual.",
+        )
 
-    if "di luar scope JIP" in issues:
-        return "Tolak sebelum review: " + ", ".join(issues) + "."
-    return "Perbaiki: " + ", ".join(issues) + "."
+    return (
+        RecommendationType.PROCEED,
+        "Persyaratan yang dapat diperiksa telah terpenuhi. Editor tetap perlu menilai "
+        "metodologi dan mengambil keputusan akhir.",
+    )
 
 
 def merge_report(state: State) -> dict[str, Any]:
@@ -127,6 +148,7 @@ def merge_report(state: State) -> dict[str, Any]:
     submission = _submission(state)
     rules = _rule_results(state)
     assessment = _assessment(state)
+    recommendation_type, recommendation = _build_recommendation(assessment, rules)
     report = DeskCheckReport(
         submission_id=submission.submission_id,
         scope_match=assessment.scope_match,
@@ -137,7 +159,9 @@ def merge_report(state: State) -> dict[str, Any]:
         reasoning=assessment.reasoning,
         missing_metadata=rules.missing_metadata,
         missing_sections=rules.missing_sections,
-        recommendation=_build_recommendation(assessment, rules),
+        findings=rules.findings,
+        recommendation_type=recommendation_type,
+        recommendation=recommendation,
     )
     return {"report": report}
 
@@ -148,15 +172,26 @@ def human_review(state: State) -> dict[str, Any]:
     decision = interrupt(
         {
             "report": report.model_dump(),
-            "message": "Setujui, perbaiki, atau tolak hasil desk check ini.",
+            "message": "Setujui, perbaiki, tolak, atau override hasil desk check ini.",
+            "allowed_decisions": [item.value for item in EditorialDecision],
+            "response_example": {
+                "decision": EditorialDecision.REQUEST_REVISION.value,
+                "notes": "Jelaskan alasan keputusan editor.",
+            },
         }
     )
-    if isinstance(decision, dict):
-        return {
-            "decision": decision.get("decision", "pending"),
-            "notes": decision.get("notes", ""),
-        }
-    return {"decision": str(decision), "notes": ""}
+    raw_decision = (
+        decision.get("decision", "") if isinstance(decision, dict) else decision
+    )
+    try:
+        editorial_decision = EditorialDecision(str(raw_decision))
+    except ValueError as exc:
+        allowed = ", ".join(item.value for item in EditorialDecision)
+        raise ValueError(
+            f"Keputusan editor tidak valid. Gunakan salah satu: {allowed}."
+        ) from exc
+    notes = str(decision.get("notes", "")) if isinstance(decision, dict) else ""
+    return {"decision": editorial_decision.value, "notes": notes}
 
 
 def finalize(state: State) -> dict[str, Any]:

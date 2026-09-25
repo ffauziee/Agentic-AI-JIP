@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol
 
-from .config import settings
+from ..config import settings
 
 
 class Retriever(Protocol):

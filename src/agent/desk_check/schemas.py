@@ -24,6 +24,45 @@ class TemplateCompliance(StrEnum):
     NON_COMPLIANT = "non_compliant"
 
 
+class RecommendationType(StrEnum):
+    """Non-binding recommendation produced for the editor."""
+
+    PROCEED = "proceed"
+    REQUEST_CORRECTION = "request_correction"
+    CONSIDER_DESK_REJECTION = "consider_desk_rejection"
+    MANUAL_REVIEW_REQUIRED = "manual_review_required"
+
+
+class EditorialDecision(StrEnum):
+    """Allowed decisions supplied by the human editor at the HITL node."""
+
+    APPROVED = "approved"
+    REQUEST_REVISION = "request_revision"
+    REJECTED = "rejected"
+    OVERRIDE = "override"
+
+
+class CheckStatus(StrEnum):
+    """Outcome of one deterministic desk-check rule."""
+
+    PASS = "pass"
+    FAIL = "fail"
+    NOT_CHECKED = "not_checked"
+    NEEDS_REVIEW = "needs_review"
+
+
+class RuleFinding(BaseModel):
+    """Auditable result of one desk-check rule."""
+
+    rule_id: str
+    label: str
+    status: CheckStatus
+    observed: str | int | float | None = None
+    expected: str
+    message: str
+    source_url: str | None = None
+
+
 class Author(BaseModel):
     """A manuscript author."""
 
@@ -42,8 +81,8 @@ class Submission(BaseModel):
     authors: list[Author] = Field(default_factory=list)
     body_text: str = ""
     sections: list[str] = Field(default_factory=list)
-    references_count: int = 0
-    similarity_percent: float = 0.0
+    references_count: int = Field(default=0, ge=0)
+    similarity_percent: float | None = Field(default=None, ge=0.0, le=100.0)
 
 
 class RuleCheckResults(BaseModel):
@@ -54,6 +93,7 @@ class RuleCheckResults(BaseModel):
     similarity_flag: bool
     missing_metadata: list[str] = Field(default_factory=list)
     missing_sections: list[str] = Field(default_factory=list)
+    findings: list[RuleFinding] = Field(default_factory=list)
 
 
 class DeskCheckAssessment(BaseModel):
@@ -81,5 +121,7 @@ class DeskCheckReport(BaseModel):
     reasoning: str
     missing_metadata: list[str] = Field(default_factory=list)
     missing_sections: list[str] = Field(default_factory=list)
+    findings: list[RuleFinding] = Field(default_factory=list)
+    recommendation_type: RecommendationType = RecommendationType.MANUAL_REVIEW_REQUIRED
     recommendation: str
     status: str = "pending"

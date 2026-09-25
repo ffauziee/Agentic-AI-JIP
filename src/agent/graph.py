@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from .desk_check import build_desk_check_graph
-from .state import CompiledStateGraphType
+from .desk_check.graph import build_desk_check_graph
+from .desk_check.state import CompiledStateGraphType
 
 
 def build_graph(
