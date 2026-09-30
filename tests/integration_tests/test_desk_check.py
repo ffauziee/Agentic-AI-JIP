@@ -141,8 +141,11 @@ async def test_hitl_rejects_unknown_decision(monkeypatch: pytest.MonkeyPatch) ->
         await graph.ainvoke(Command(resume={"decision": "anything"}), config=config)
 
 
-async def test_hitl_interrupt_explains_the_editor_response() -> None:
+async def test_hitl_interrupt_explains_the_editor_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The interrupt must tell Studio users which response shape is accepted."""
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
     graph = build_graph(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "hitl-instructions"}}
 

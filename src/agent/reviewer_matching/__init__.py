@@ -1,1 +1,1 @@
-"""Reviewer-matching module reserved for future development."""
+"""Provide standalone, read-only reviewer publication evidence foundations."""

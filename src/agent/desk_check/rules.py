@@ -43,18 +43,14 @@ MIN_REFERENCES: int = 15
 def _title_finding(submission: Submission) -> RuleFinding:
     word_count = len(submission.title.split())
     passed = bool(submission.title.strip()) and word_count <= MAX_TITLE_WORDS
-    return RuleFinding(
+    return _finding(
         rule_id="TITLE_WORD_COUNT",
         label="Panjang judul",
-        status=CheckStatus.PASS if passed else CheckStatus.FAIL,
+        passed=passed,
         observed=word_count,
         expected=f"1-{MAX_TITLE_WORDS} kata",
-        message=(
-            "Judul memenuhi batas panjang JIP."
-            if passed
-            else f"Judul harus berisi maksimal {MAX_TITLE_WORDS} kata."
-        ),
-        source_url=AUTHOR_GUIDELINES_URL,
+        pass_message="Judul memenuhi batas panjang JIP.",
+        fail_message=f"Judul harus berisi maksimal {MAX_TITLE_WORDS} kata.",
     )
 
 
