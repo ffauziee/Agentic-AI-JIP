@@ -13,11 +13,16 @@ from pathlib import Path
 from typing import Any
 
 from agent.reviewer_matching.reporting import read_rows
+from agent.reviewer_matching.stopwords import STOP_WORDS, STOP_WORDS_VERSION
 
 
 def tokenize(text: str) -> list[str]:
-    """Casefold Unicode letter/digit tokens without stemming or translation."""
-    return re.findall(r"[^\W_]+", text.casefold())
+    """Casefold Unicode tokens and remove curated English/Indonesian stop words."""
+    return [
+        token
+        for token in re.findall(r"[^\W_]+", text.casefold())
+        if token not in STOP_WORDS
+    ]
 
 
 def vectors(
@@ -241,6 +246,8 @@ def generate_report(
     candidates.sort(
         key=lambda candidate: (-candidate["score"], candidate["reviewer_number"])
     )
+    for rank, candidate in enumerate(candidates, start=1):
+        candidate["rank"] = rank
     return {
         "candidates": candidates[:top_k],
         "schema_version": "1.0",
@@ -250,7 +257,8 @@ def generate_report(
             "tf": "raw_count",
             "normalization": "L2",
             "aggregation": "mean_top_available_evidence_including_zeros",
-            "tokenizer": "Unicode_casefold_letter_digit_no_stemming_no_translation",
+            "tokenizer": "Unicode_casefold_letter_digit_stopword_filter_no_stemming_no_translation",
+            "stop_words": STOP_WORDS_VERSION,
         },
         "parameters": {"top_k": top_k, "evidence_k": evidence_k},
         "selected_reviewers": sorted(selected),

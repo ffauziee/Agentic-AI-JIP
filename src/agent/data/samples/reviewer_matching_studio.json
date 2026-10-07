@@ -1,0 +1,8 @@
+{
+  "submission": {
+    "submission_id": "SYNTHETIC-STUDIO-CV",
+    "title": "Image classification with convolutional neural networks",
+    "abstract": "This synthetic demonstration is not a real manuscript. It compares convolutional neural networks for image classification, object detection and computer vision using synthetic visual data.",
+    "keywords": ["computer vision", "image classification", "convolutional neural network", "object detection"]
+  }
+}

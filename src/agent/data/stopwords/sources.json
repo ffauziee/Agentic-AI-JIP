@@ -1,0 +1,16 @@
+[
+  {
+    "language": "en",
+    "commit": "ccc8898188850d8fb019d5f69c14a6635c3bd115",
+    "url": "https://raw.githubusercontent.com/stopwords-iso/stopwords-en/ccc8898188850d8fb019d5f69c14a6635c3bd115/stopwords-en.json",
+    "sha256": "689380fe4c985c921919326844c222ab00ec91545964d97806aba9ea00aee648",
+    "count": 1298
+  },
+  {
+    "language": "id",
+    "commit": "6109494eb4cfebd75c59bd832848374d02f4e907",
+    "url": "https://raw.githubusercontent.com/stopwords-iso/stopwords-id/6109494eb4cfebd75c59bd832848374d02f4e907/stopwords-id.json",
+    "sha256": "d6f27439327774c3272c9299fb06b2ab6d7287f9a9c49031d64ba8e165bad558",
+    "count": 758
+  }
+]
