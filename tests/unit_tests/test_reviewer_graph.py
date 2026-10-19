@@ -140,3 +140,17 @@ def test_new_input_same_thread_clears_previous_selection(database):
     assert next_result["final"] is None
     assert next_result["human_decision"] is None
     assert next_result["__interrupt__"][0].value["allowed_reviewer_numbers"] == [25]
+
+
+def test_default_mode_does_not_call_an_injected_evidence_client(database):
+    from agent.reviewer_matching.evidence_agent import DecisionClient
+    from tests.unit_tests.test_reviewer_evidence_agent import ScriptedDecision
+
+    model = ScriptedDecision([])
+    graph = build_graph(database=database, checkpointer=InMemorySaver(),
+                        decision_runnable=DecisionClient.simulated(model))
+    config = {"configurable": {"thread_id": "SYNTHETIC-default-off"}}
+    result = graph.invoke({"submission": {"title": "vision image"}}, config)
+    assert not model.inputs
+    assert "evidence_report" not in result["__interrupt__"][0].value
+    assert result["report"] == generate_report(database, {"title": "vision image"})

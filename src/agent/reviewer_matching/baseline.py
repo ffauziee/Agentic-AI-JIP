@@ -131,6 +131,33 @@ def _format_evidence(
     }
 
 
+def read_ranking_snapshot(database: Path) -> dict[str, Any]:
+    """Freeze rows and reviewer identities in one read-only SQLite transaction."""
+    with closing(
+        sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
+    ) as connection:
+        connection.execute("BEGIN")
+        rows = read_rows(connection)
+        known = dict(connection.execute("SELECT no_sk, name FROM reviewers"))
+    return {
+        "rows": rows,
+        "reviewers": [{"reviewer_number": number, "reviewer_name": name}
+                      for number, name in known.items()],
+    }
+
+
+def _validate_parameters(top_k: int, evidence_k: int, reviewers: list[int] | None) -> None:
+    """Preserve baseline validation before opening any database."""
+    for name, value in (("top_k", top_k), ("evidence_k", evidence_k)):
+        if type(value) is not int or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if reviewers is not None and (
+        not isinstance(reviewers, list)
+        or any(type(number) is not int for number in reviewers)
+    ):
+        raise ValueError("reviewers must be a list of integer No. SK identifiers")
+
+
 def generate_report(
     database: Path,
     submission: object,
@@ -140,21 +167,27 @@ def generate_report(
     reviewers: list[int] | None = None,
 ) -> dict[str, Any]:
     """Rank reviewers using confirmed canonical publication ownership evidence."""
+    validate_submission(submission)
+    _validate_parameters(top_k, evidence_k, reviewers)
+    return generate_report_from_snapshot(
+        read_ranking_snapshot(database), submission, top_k=top_k,
+        evidence_k=evidence_k, reviewers=reviewers,
+    )
+
+
+def generate_report_from_snapshot(
+    snapshot: dict[str, Any],
+    submission: object,
+    *,
+    top_k: int = 3,
+    evidence_k: int = 3,
+    reviewers: list[int] | None = None,
+) -> dict[str, Any]:
+    """Apply the unchanged ranking algorithm to a trusted frozen input snapshot."""
     submission = validate_submission(submission)
-    for name, value in (("top_k", top_k), ("evidence_k", evidence_k)):
-        if type(value) is not int or value <= 0:
-            raise ValueError(f"{name} must be a positive integer")
-    if reviewers is not None and (
-        not isinstance(reviewers, list)
-        or any(type(number) is not int for number in reviewers)
-    ):
-        raise ValueError("reviewers must be a list of integer No. SK identifiers")
-    with closing(
-        sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
-    ) as connection:
-        connection.execute("BEGIN")
-        rows = read_rows(connection)
-        known = dict(connection.execute("SELECT no_sk, name FROM reviewers"))
+    _validate_parameters(top_k, evidence_k, reviewers)
+    rows = snapshot["rows"]
+    known = {r["reviewer_number"]: r["reviewer_name"] for r in snapshot["reviewers"]}
     selected = set(known) if reviewers is None else set(reviewers)
     if selected - set(known):
         raise ValueError("Unknown reviewer selection")
