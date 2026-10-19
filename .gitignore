@@ -142,7 +142,6 @@ venv.bak/
 
 # mkdocs documentation
 /site
-/document
 
 # mypy
 .mypy_cache/
@@ -176,7 +175,14 @@ cython_debug/
 Thumbs.db
 desktop.ini
 
-# MD
-AGENTS.md
-COPILOT-CONTEXT.md
-plan.md
+# Local agent instructions and discussion notes (portable filename casing)
+[Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
+[Cc][Oo][Pp][Ii][Ll][Oo][Tt]-[Cc][Oo][Nn][Tt][Ee][Xx][Tt].[Mm][Dd]
+/[Pp][Ll][Aa][Nn].[Mm][Dd]
+
+# Local verification guides produced during project discussions
+/[Tt][Ee][Ss][Tt][Ii][Nn][Gg]-*.[Mm][Dd]
+/tests/integration_tests/README.md
+
+# Research plans, discussion records and local research data
+/document/
