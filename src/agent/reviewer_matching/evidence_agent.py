@@ -107,6 +107,7 @@ async def run_evidence_agent(
     started = time.monotonic()
     total_model = 0
     total_tools = 0
+    run_timed_out = False
     results: list[dict[str, Any]] = []
     allowed = set(tools.snapshot.candidate_numbers)
 
@@ -124,7 +125,7 @@ async def run_evidence_agent(
 
         while decision_runnable is not None:
             remaining_seconds = policy.max_run_seconds - (time.monotonic() - started)
-            if remaining_seconds <= 0:
+            if run_timed_out or remaining_seconds <= 0:
                 stop = "run_timeout"
                 break
             if total_model >= policy.max_model_calls_per_run:
@@ -143,6 +144,11 @@ async def run_evidence_agent(
             messages = build_decision_messages(
                 report["submission"], candidate, observations, remaining, policy, feedback,
             )
+            remaining_seconds = policy.max_run_seconds - (time.monotonic() - started)
+            if remaining_seconds <= 0:
+                stop = "run_timeout"
+                break
+            run_limited = remaining_seconds <= policy.model_timeout_seconds
             total_model += 1
             model_calls += 1
             try:
@@ -151,7 +157,10 @@ async def run_evidence_agent(
                     timeout=min(policy.model_timeout_seconds, remaining_seconds),
                 )
             except TimeoutError:
-                stop = "model_timeout"
+                # Timers may fire before monotonic advances by one clock tick.
+                # A run-limited timeout must remain final for later candidates.
+                run_timed_out = run_limited
+                stop = "run_timeout" if run_limited else "model_timeout"
                 trace.append({"action": "model_error", "status": "error", "error": stop})
                 break
             except Exception:

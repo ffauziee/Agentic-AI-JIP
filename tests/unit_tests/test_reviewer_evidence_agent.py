@@ -3,9 +3,11 @@
 import asyncio
 import copy
 import json
+from types import SimpleNamespace
 
 import pytest
 
+import agent.reviewer_matching.evidence_agent as evidence_agent
 from agent.reviewer_matching.evidence_agent import DecisionClient, run_evidence_agent
 from agent.reviewer_matching.evidence_schemas import EvidenceLimits
 from tests.unit_tests.test_reviewer_evidence_tools import assessment_from_read, evidence_case
@@ -160,6 +162,68 @@ async def test_run_deadline_also_limits_a_longer_model_timeout():
     )
     assert result["usage"]["model_calls"] <= 1
     assert all(c["stop_reason"] in ("model_timeout", "run_timeout") for c in result["candidates"])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("run_seconds,model_seconds,expected_calls,stop_reason", [
+    (1.0, 60.0, 1, "run_timeout"),
+    (1.0, 1.0, 1, "run_timeout"),
+    (60.0, 1.0, 2, "model_timeout"),
+])
+async def test_early_timer_preserves_run_and_model_timeout_scope(
+    monkeypatch, run_seconds, model_seconds, expected_calls, stop_reason,
+):
+    timeouts = []
+
+    async def expire_early(awaitable, timeout):
+        # Simulate an event-loop timer firing before the monotonic clock advances.
+        awaitable.close()
+        timeouts.append(timeout)
+        raise TimeoutError
+
+    # Replace only the agent's references; keep pytest's event loop and clock real.
+    monkeypatch.setattr(evidence_agent, "time", SimpleNamespace(monotonic=lambda: 100.0))
+    monkeypatch.setattr(evidence_agent, "asyncio", SimpleNamespace(wait_for=expire_early))
+    report, frozen = evidence_case("vision image network", top_k=2)
+    before = copy.deepcopy(report)
+    result = await run_evidence_agent(
+        report, frozen, DecisionClient.simulated(ScriptedDecision([])),
+        EvidenceLimits(max_run_seconds=run_seconds, model_timeout_seconds=model_seconds),
+    )
+    assert len(result["candidates"]) == 2
+    assert len(timeouts) == result["usage"]["model_calls"] == expected_calls
+    assert timeouts == [1.0] * expected_calls
+    assert [c["model_calls"] for c in result["candidates"]] == (
+        [1, 0] if expected_calls == 1 else [1, 1]
+    )
+    assert all(c["stop_reason"] == stop_reason for c in result["candidates"])
+    assert all(c["assessment"]["status"] == "needs_review" for c in result["candidates"])
+    assert all(c["sources"] == [] for c in result["candidates"])
+    assert result["usage"]["tool_calls"] == 0
+    assert report == before
+
+
+@pytest.mark.anyio
+async def test_prompt_preparation_cannot_start_a_model_after_the_run_deadline(monkeypatch):
+    clock = [100.0]
+    original_build = evidence_agent.build_decision_messages
+
+    def slow_prompt(*args, **kwargs):
+        messages = original_build(*args, **kwargs)
+        clock[0] += 1.0
+        return messages
+
+    monkeypatch.setattr(evidence_agent, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(evidence_agent, "build_decision_messages", slow_prompt)
+    report, frozen = evidence_case("vision image network", top_k=2)
+    model = ScriptedDecision([read()])
+    result = await run_evidence_agent(
+        report, frozen, DecisionClient.simulated(model), EvidenceLimits(max_run_seconds=1.0),
+    )
+    assert not model.inputs
+    assert result["usage"]["model_calls"] == result["usage"]["tool_calls"] == 0
+    assert len(result["candidates"]) == 2
+    assert all(c["stop_reason"] == "run_timeout" for c in result["candidates"])
 
 
 @pytest.mark.anyio
