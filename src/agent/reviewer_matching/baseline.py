@@ -301,7 +301,7 @@ def generate_report_from_snapshot(
         else ("matched" if candidates[0]["score"] > 0 else "no_lexical_match"),
         "coi_status": "not_checked",
         "warnings": [
-            "Prototype ownership decisions require final validation; dataset evaluation is unvalidated; COI not checked.",
+            "Recorded ownership confirmation does not establish reviewer relevance; dataset evaluation is unvalidated; COI not checked.",
             "Scores are lexical similarities, not probabilities; ranking is non-binding and requires editor validation.",
             "No translation, stemming or semantic matching; cross-language overlap is limited to shared tokens.",
         ],

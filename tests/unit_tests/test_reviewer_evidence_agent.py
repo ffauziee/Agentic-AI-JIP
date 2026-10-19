@@ -10,7 +10,10 @@ import pytest
 import agent.reviewer_matching.evidence_agent as evidence_agent
 from agent.reviewer_matching.evidence_agent import DecisionClient, run_evidence_agent
 from agent.reviewer_matching.evidence_schemas import EvidenceLimits
-from tests.unit_tests.test_reviewer_evidence_tools import assessment_from_read, evidence_case
+from tests.unit_tests.test_reviewer_evidence_tools import (
+    assessment_from_read,
+    evidence_case,
+)
 
 
 class ScriptedDecision:

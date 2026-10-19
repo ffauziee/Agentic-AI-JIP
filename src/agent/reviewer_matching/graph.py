@@ -23,7 +23,11 @@ from .baseline import (
 )
 from .evidence_agent import DecisionClient, run_evidence_agent
 from .evidence_schemas import EvidenceLimits
-from .evidence_tools import build_evidence_snapshot, validate_evidence_report
+from .evidence_tools import (
+    build_evidence_snapshot,
+    selectable_numbers,
+    validate_evidence_report,
+)
 
 
 class Input(TypedDict):
@@ -45,13 +49,21 @@ class State(Input, total=False):
 CompiledGraph = CompiledStateGraph[State, None, Input, State]
 
 
-def prepare_evidence(state: State) -> dict[str, Any]:
-    """Clear active evidence/output before validating a new agent-mode input."""
+def prepare_input(state: State) -> dict[str, Any]:
+    """Clear active results before validating a new manuscript invocation."""
     return {
-        "report": None, "human_decision": None, "final": None,
-        "evidence_snapshot": None, "evidence_report": None,
-        "evidence_run_id": uuid4().hex,
+        "report": None,
+        "human_decision": None,
+        "final": None,
+        "evidence_snapshot": None,
+        "evidence_report": None,
+        "evidence_run_id": None,
     }
+
+
+def prepare_evidence(state: State) -> dict[str, Any]:
+    """Clear active results and identify a new agent-mode invocation."""
+    return prepare_input(state) | {"evidence_run_id": uuid4().hex}
 
 
 def validate_input(state: State, *, evidence_enabled: bool = False) -> dict[str, Any]:
@@ -84,10 +96,11 @@ def _report(state: State) -> dict[str, Any]:
 
 def _selectable(report: dict[str, Any]) -> dict[int, dict[str, Any]]:
     """Limit selections to returned candidates with a positive lexical match."""
+    allowed = set(selectable_numbers(report))
     return {
         candidate["reviewer_number"]: candidate
         for candidate in report["candidates"]
-        if candidate["status"] == "matched" and candidate["score"] > 0
+        if candidate["reviewer_number"] in allowed
     }
 
 
@@ -274,7 +287,9 @@ def build_graph(
         workflow.add_edge("rank_reviewers", "inspect_evidence")
         workflow.add_edge("inspect_evidence", "human_review")
     else:
-        workflow.add_edge(START, "validate_input")
+        workflow.add_node("prepare_input", prepare_input)
+        workflow.add_edge(START, "prepare_input")
+        workflow.add_edge("prepare_input", "validate_input")
         workflow.add_edge("rank_reviewers", "human_review")
     workflow.add_edge("validate_input", "rank_reviewers")
     workflow.add_edge("human_review", "finalize")

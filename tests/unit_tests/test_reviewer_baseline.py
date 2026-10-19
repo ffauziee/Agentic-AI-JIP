@@ -156,7 +156,7 @@ def test_top_evidence_mean_includes_zero_contributors_not_all_publication_sum(tm
         == "SYNTHETIC ownership evidence reviewed"
     )
     assert (
-        "Prototype ownership decisions require final validation" in full["warnings"][0]
+        "Recorded ownership confirmation does not establish reviewer relevance" in full["warnings"][0]
     )
     assert full["coi_status"] == "not_checked"
     assert "non-binding" in " ".join(full["warnings"])

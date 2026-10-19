@@ -5,7 +5,11 @@ import hashlib
 import pytest
 
 from agent.reviewer_matching.baseline import generate_report, tokenize, vectors
-from agent.reviewer_matching.stopwords import PROTECTED_WORDS, STOP_WORDS, load_stop_words
+from agent.reviewer_matching.stopwords import (
+    PROTECTED_WORDS,
+    STOP_WORDS,
+    load_stop_words,
+)
 from tests.unit_tests.test_reviewer_baseline import add_works, submission
 
 

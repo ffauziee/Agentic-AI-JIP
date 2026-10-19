@@ -10,11 +10,7 @@ from .schemas import DeskCheckAssessment, DeskCheckReport, RuleCheckResults, Sub
 
 
 class State(TypedDict, total=False):
-    """Top-level state for the agent.
-
-    Currently scoped to the desk-check module; further modules will be added
-    as sibling fields on the same state shape.
-    """
+    """Keep Desk Check state independent from other editorial workflows."""
 
     submission: Submission
     rule_results: RuleCheckResults

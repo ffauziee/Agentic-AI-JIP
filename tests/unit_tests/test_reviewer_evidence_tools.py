@@ -7,7 +7,10 @@ import pytest
 
 from agent.reviewer_matching.baseline import generate_report_from_snapshot
 from agent.reviewer_matching.evidence_schemas import EvidenceAssessment, EvidenceLimits
-from agent.reviewer_matching.evidence_tools import EvidenceTools, build_evidence_snapshot
+from agent.reviewer_matching.evidence_tools import (
+    EvidenceTools,
+    build_evidence_snapshot,
+)
 
 
 def synthetic_snapshot():
