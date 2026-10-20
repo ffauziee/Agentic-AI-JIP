@@ -49,12 +49,14 @@ jobs:
         uses: codespell-project/actions-codespell@v2
         with:
           path: README.md
-          ignore_words_list: jurnal,lokal,modul,oktober,paket,sistem
+          ignore_words_list: analisis,jurnal,lokal,modul,oktober,paket,respons,sistem,studi
       - name: Check code spelling
         uses: codespell-project/actions-codespell@v2
         with:
           path: src/
-          ignore_words_list: jurnal,lokal,modul,oktober,paket,sistem
+          ignore_words_list: analisis,jurnal,lokal,modul,oktober,paket,respons,sistem,studi
+          # Preserve lexical datasets, including intentionally nonstandard tokens.
+          skip: ./.git,src/agent/data/stopwords/stopwords-en.json,src/agent/data/stopwords/stopwords-id.json
       - name: Run tests with pytest
         run: |
           uv pip install pytest
