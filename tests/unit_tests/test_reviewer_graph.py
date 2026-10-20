@@ -41,10 +41,17 @@ def test_select_resumes_with_interrupt_id_and_json_state(database):
     graph, config, paused = pause(database)
     interrupt_id = paused["__interrupt__"][0].id
     result = graph.invoke(
-        Command(resume={interrupt_id: {
-            "decision": "select", "reviewer_numbers": [24],
-            "editor": "SYNTHETIC editor", "notes": "SYNTHETIC topic reviewed",
-        }}), config,
+        Command(
+            resume={
+                interrupt_id: {
+                    "decision": "select",
+                    "reviewer_numbers": [24],
+                    "editor": "SYNTHETIC editor",
+                    "notes": "SYNTHETIC topic reviewed",
+                }
+            }
+        ),
+        config,
     )
     final = result["final"]
     assert final["status"] == "selected_for_prototype"
@@ -60,27 +67,52 @@ def test_select_resumes_with_interrupt_id_and_json_state(database):
 
 def test_manual_review_is_valid_without_selection(database):
     graph, config, _ = pause(database)
-    result = graph.invoke(Command(resume={
-        "decision": "manual_review", "editor": "SYNTHETIC editor",
-        "notes": "SYNTHETIC evidence insufficient",
-    }), config)
+    result = graph.invoke(
+        Command(
+            resume={
+                "decision": "manual_review",
+                "editor": "SYNTHETIC editor",
+                "notes": "SYNTHETIC evidence insufficient",
+            }
+        ),
+        config,
+    )
     assert result["final"]["status"] == "manual_review_required"
     assert result["final"]["selected_reviewers"] == []
 
 
-@pytest.mark.parametrize("response", [
-    "select",
-    {"decision": "approved", "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [999], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [25], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [24, 24], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [True], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [24], "editor": "E", "notes": " "},
-    {"decision": "select", "reviewer_numbers": [24], "editor": "", "notes": "N"},
-    {"decision": "manual_review", "reviewer_numbers": [24], "editor": "E", "notes": "N"},
-    {"decision": "select", "reviewer_numbers": [24], "editor": "E", "notes": "N", "override": True},
-])
+@pytest.mark.parametrize(
+    "response",
+    [
+        "select",
+        {"decision": "approved", "editor": "E", "notes": "N"},
+        {"decision": "select", "reviewer_numbers": [999], "editor": "E", "notes": "N"},
+        {"decision": "select", "reviewer_numbers": [25], "editor": "E", "notes": "N"},
+        {"decision": "select", "reviewer_numbers": [], "editor": "E", "notes": "N"},
+        {
+            "decision": "select",
+            "reviewer_numbers": [24, 24],
+            "editor": "E",
+            "notes": "N",
+        },
+        {"decision": "select", "reviewer_numbers": [True], "editor": "E", "notes": "N"},
+        {"decision": "select", "reviewer_numbers": [24], "editor": "E", "notes": " "},
+        {"decision": "select", "reviewer_numbers": [24], "editor": "", "notes": "N"},
+        {
+            "decision": "manual_review",
+            "reviewer_numbers": [24],
+            "editor": "E",
+            "notes": "N",
+        },
+        {
+            "decision": "select",
+            "reviewer_numbers": [24],
+            "editor": "E",
+            "notes": "N",
+            "override": True,
+        },
+    ],
+)
 def test_invalid_resume_does_not_finalize(database, response):
     graph, config, _ = pause(database)
     with pytest.raises(ValueError):
@@ -112,19 +144,25 @@ def test_missing_submission_fails_before_ranking(database):
 
 def test_optional_identifier_and_plain_json_work(database):
     graph = build_graph(database=database, checkpointer=InMemorySaver())
-    result = graph.invoke({"submission": {"title": "vision image"}}, {
-        "configurable": {"thread_id": "no-id"},
-    })
+    result = graph.invoke(
+        {"submission": {"title": "vision image"}},
+        {
+            "configurable": {"thread_id": "no-id"},
+        },
+    )
     assert result["report"]["submission"]["submission_id"] is None
 
 
 def test_input_cannot_supply_final_decision_or_database_path(database):
     graph = build_graph(database=database, checkpointer=InMemorySaver())
-    result = graph.invoke({
-        "submission": {"title": "vision image", "database": "not-a-database"},
-        "final": {"status": "assigned"},
-        "human_decision": {"decision": "select", "reviewer_numbers": [999]},
-    }, {"configurable": {"thread_id": "injected"}})
+    result = graph.invoke(
+        {
+            "submission": {"title": "vision image", "database": "not-a-database"},
+            "final": {"status": "assigned"},
+            "human_decision": {"decision": "select", "reviewer_numbers": [999]},
+        },
+        {"configurable": {"thread_id": "injected"}},
+    )
     assert result["final"] is None
     assert "database" not in result["report"]["submission"]
     assert result["__interrupt__"]
@@ -132,10 +170,17 @@ def test_input_cannot_supply_final_decision_or_database_path(database):
 
 def test_new_input_same_thread_clears_previous_selection(database):
     graph, config, _ = pause(database)
-    graph.invoke(Command(resume={
-        "decision": "select", "reviewer_numbers": [24],
-        "editor": "SYNTHETIC editor", "notes": "SYNTHETIC reviewed",
-    }), config)
+    graph.invoke(
+        Command(
+            resume={
+                "decision": "select",
+                "reviewer_numbers": [24],
+                "editor": "SYNTHETIC editor",
+                "notes": "SYNTHETIC reviewed",
+            }
+        ),
+        config,
+    )
     next_result = graph.invoke({"submission": {"title": "routing network"}}, config)
     assert next_result["final"] is None
     assert next_result["human_decision"] is None
@@ -147,8 +192,11 @@ def test_default_mode_does_not_call_an_injected_evidence_client(database):
     from tests.unit_tests.test_reviewer_evidence_agent import ScriptedDecision
 
     model = ScriptedDecision([])
-    graph = build_graph(database=database, checkpointer=InMemorySaver(),
-                        decision_runnable=DecisionClient.simulated(model))
+    graph = build_graph(
+        database=database,
+        checkpointer=InMemorySaver(),
+        decision_runnable=DecisionClient.simulated(model),
+    )
     config = {"configurable": {"thread_id": "SYNTHETIC-default-off"}}
     result = graph.invoke({"submission": {"title": "vision image"}}, config)
     assert not model.inputs

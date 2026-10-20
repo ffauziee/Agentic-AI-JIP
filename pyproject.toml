@@ -25,14 +25,28 @@ requires = ["setuptools>=83.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["langgraph.templates.agent", "agent"]
+packages = [
+    "agent",
+    "agent.desk_check",
+    "agent.reviewer_matching",
+    "langgraph.templates.agent",
+    "langgraph.templates.agent.desk_check",
+    "langgraph.templates.agent.reviewer_matching",
+]
+include-package-data = false
 [tool.setuptools.package-dir]
 "langgraph.templates.agent" = "src/agent"
 "agent" = "src/agent"
 
 
 [tool.setuptools.package-data]
-"*" = ["py.typed"]
+"*" = [
+    "py.typed",
+    "data/guidelines/*.md",
+    "data/samples/*.json",
+    "data/stopwords/*.json",
+    "data/stopwords/LICENSE.txt",
+]
 
 [tool.ruff]
 lint.select = [

@@ -69,6 +69,7 @@ _SCOPE_KEYWORDS: dict[ScopeArea, tuple[str, ...]] = {
     ),
     ScopeArea.IMAGE_PROCESSING: (
         "image",
+        "images",
         "citra",
         "vision",
         "visual",
@@ -79,20 +80,25 @@ _SCOPE_KEYWORDS: dict[ScopeArea, tuple[str, ...]] = {
     ),
     ScopeArea.NETWORK_ENGINEERING: (
         "network",
+        "networks",
+        "networking",
         "jaringan",
         "security",
         "keamanan",
         "cyber",
+        "cybersecurity",
         "siber",
         "distributed",
         "terdistribusi",
     ),
     ScopeArea.APPLIED_COMPUTING: (
         "information system",
+        "information systems",
         "sistem informasi",
         "software",
         "perangkat lunak",
         "application",
+        "applications",
         "aplikasi",
         "applied",
         "komputasi terapan",
@@ -106,9 +112,17 @@ def normalize_scope_areas(raw_areas: list[str]) -> list[ScopeArea]:
     """Map free-text area labels from the LLM to canonical JIP scope areas."""
     matched: list[ScopeArea] = []
     for raw in raw_areas:
-        text = raw.lower()
+        text = " ".join(raw.casefold().split())
+        canonical = next((area for area in ScopeArea if area.value.casefold() == text), None)
+        if canonical is not None:
+            if canonical not in matched:
+                matched.append(canonical)
+            continue
         for area, keywords in _SCOPE_KEYWORDS.items():
-            if area not in matched and any(kw in text for kw in keywords):
+            if area not in matched and any(
+                re.search(rf"\b{re.escape(keyword)}\b", text) is not None
+                for keyword in keywords
+            ):
                 matched.append(area)
     return matched
 

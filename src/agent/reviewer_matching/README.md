@@ -1,9 +1,12 @@
-# Reviewer publication evidence foundation (stages 1–3)
+# Reviewer publication evidence and bounded retrieval agent
 
 Deterministic ingestion and offline lexical ranking plus an optional LangGraph
-prototype editor gate (`graph.py`). The new graph is **implemented but untested**:
-user requested to run tests/Studio themselves. See `../../../TESTING-REVIEWER.md`
-from this directory. No LLM, embeddings, COI decisions or OJS writes. Ingestion uses stdlib urllib/SQLite
+prototype editor gate (`graph.py`). Package A adds an optional bounded evidence
+loop; its code is implemented, with an offline audit recorded in AGENTS/PLAN.
+Real-model quality is not evaluated. The user normally runs new tests themselves:
+see [verification guide](../../../TESTING-REVIEWER.md). Baseline mode/CLI has no
+LLM calls. No real model, embeddings, COI decisions or OJS writes were activated.
+Ingestion uses stdlib urllib/SQLite
 plus existing Pydantic; the baseline adds no dependencies or network calls.
 Public author-cluster linkage is evidence, not identity confirmation. Every valid
 link remains `needs_review`; malformed work ID, missing title or absent requested
@@ -11,6 +14,72 @@ author yields `excluded`. Registry public status is retained, never promoted.
 Historical SK affiliation and notes remain unchanged. Cluster-contamination
 notes generate a warning for every observation from that cluster; manual work-level
 review is still required (the notes do not supply a machine-readable exclusion list).
+
+## Scope and canonical references
+
+Method lineage/adaptations and evaluation reasoning live in the
+[module-method reference](../../../document/ACUAN-METODE-MODUL.md); technical
+architecture in the [architecture](../../../document/arsitektur/README.md),
+future stages in [PLAN](../../../PLAN.md), recorded verification in
+[AGENTS](../../../AGENTS.md), and commands in the
+[test guide](../../../TESTING-REVIEWER.md). These internal docs may be local/ignored.
+
+The baseline is deterministic and independent of Desk Check. Optional agent mode
+adds evidence only for returned top-k positive matched candidates; scores, order,
+IDF corpus and selectable reviewers stay unchanged. Additional eligible works of
+those candidates may be read; no candidate promotion or reranking. Queries derived
+from manuscripts stay local. Only effective confirmed/non-stale/non-excluded
+ownership supports evidence; an LLM cannot confirm ownership, clear COI or assign.
+
+Real-model activation is postponed and the exported Studio graph stays baseline.
+Offline audits do not establish real-model quality. Use separate threads per work
+item and resume the same interrupt. Evidence identity/fingerprints are internal,
+not a new public submission envelope. Valid quotations still need human assessment
+of the expertise claim they support.
+
+### Builder and evidence contracts
+
+`build_graph` preserves its existing arguments and adds trusted configuration:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `evidence_mode` | `"off"` | Opt-in `"agent"` adds reset/snapshot/async inspection before HITL |
+| `decision_runnable` | `None` | Explicit `DecisionClient`; missing client yields `model_not_configured`/`needs_review`, never remote fallback |
+| `evidence_limits` | `EvidenceLimits()` | Strict finite budgets; manuscript fields cannot override them |
+
+Use `ainvoke`/`astream` for evidence mode. The module-level `graph` and
+`langgraph.json` remain baseline; no new Studio graph is registered in package A.
+`DecisionClient.simulated(runnable)` labels an explicit offline async simulation.
+The optional `provider="ollama"` constructor guard accepts only credential-free
+loopback URLs. Caller-supplied runnable/provider declarations are trusted code
+configuration, not a sandbox; a real adapter must bind truthful local settings
+and transport timeouts in stage 2A. No factory/model process is started by import.
+
+One read-only SQLite snapshot feeds both `generate_report_from_snapshot` and
+`build_evidence_snapshot`. Baseline IDF still uses the original selected corpus;
+agent access is restricted afterwards to returned positive candidates. Tools have
+no SQL, file, URL, ingestion or ownership-write capability.
+
+State adds JSON-native `evidence_run_id`, `evidence_snapshot`, `evidence_report`.
+HITL/final attaches `evidence_report` only for a matching new agent run. Existing
+decision payloads and legacy pending HITL without evidence remain supported by
+design; recorded offline results are scoped in AGENTS. Quotes use Python character
+offsets `[start,end)` within title/abstract spans, observed read IDs and source
+fingerprints. DOI/URLs/provenance come from stored sources, never the LLM.
+
+Defaults: 4 tool calls/6 model calls per candidate; 12 tool calls/18 model calls
+per run; 300 active seconds, 60-second model-call timeout; 5 search hits, 300 query
+characters and 6,000 combined title/abstract characters per read. One invalid
+action/citation repair is allowed. Finish can consume remaining model budget
+after tool budget is exhausted; extra tools are blocked. Async clients must
+cooperate with cancellation. Title-only and truncated sources are explicit.
+
+The complete loop runs inside one async graph node: checkpointing is at the node
+boundary, not each action. A process restart can repeat read/model requests;
+resuming a completed HITL should not rerun the loop. Use full submission inputs
+and separate threads per work item; an empty payload on a reused thread can still
+reuse stored input. Frozen sources describe that run, not live revalidation of a
+database changed while HITL is waiting. Start a new run after source changes.
 
 ## Run from repository root (Python 3.11, frozen environment)
 
@@ -213,11 +282,12 @@ creating/migrating databases or changing ownership events.
 
 Publication text is title plus the available abstract; missing abstracts stay
 title-only. Tokens are Unicode letters/digits after casefold, with a conservative
-project-curated English/Indonesian function-word filter in `stopwords.py`
-(`curated_en_id_function_words_v1`). Filtering applies to publications and query
+locally pinned stopwords-iso English/Indonesian filter in `stopwords.py`
+(`stopwords_iso_en_id_protected_v1`). Filtering applies to publications and query
 before IDF/TF computation, not only to displayed matched terms. Negation, numbers
-and technical abbreviations such as AI/TI/IT/CNN are retained. This is not a complete
-linguistic dictionary; content words are not automatically removed. No translation,
+and technical abbreviations such as AI/TI/IT/CNN are retained. Protected negations and technical abbreviations are removed from the stop lists.
+The source lists, pins and exclusions are documented in `../data/stopwords/README.md`;
+a broader list is not evidence of improved ranking quality. No translation,
 stemming or synonym expansion. This algorithm change is **not yet tested** by the
 agent, following the user's instruction. Prior ranking JSON files are historical
 pre-filter results and have not been overwritten. Fit smoothed IDF

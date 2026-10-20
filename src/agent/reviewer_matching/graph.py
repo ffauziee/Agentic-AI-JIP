@@ -38,6 +38,7 @@ class Input(TypedDict):
 
 class State(Input, total=False):
     """Store JSON-native values; each sequential node replaces its own fields."""
+
     report: dict[str, Any] | None
     human_decision: dict[str, Any] | None
     final: dict[str, Any] | None
@@ -79,10 +80,17 @@ def validate_input(state: State, *, evidence_enabled: bool = False) -> dict[str,
         "human_decision": None,
         "final": None,
     }
-    if not evidence_enabled and any(key in state for key in (
-        "evidence_snapshot", "evidence_report", "evidence_run_id",
-    )):
-        result.update(evidence_snapshot=None, evidence_report=None, evidence_run_id=None)
+    if not evidence_enabled and any(
+        key in state
+        for key in (
+            "evidence_snapshot",
+            "evidence_report",
+            "evidence_run_id",
+        )
+    ):
+        result.update(
+            evidence_snapshot=None, evidence_report=None, evidence_run_id=None
+        )
     return result
 
 
@@ -118,7 +126,9 @@ def validate_decision(response: object, report: dict[str, Any]) -> dict[str, Any
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} wajib berupa string tidak kosong.")
     numbers = response.get("reviewer_numbers", [])
-    if not isinstance(numbers, list) or any(type(number) is not int for number in numbers):
+    if not isinstance(numbers, list) or any(
+        type(number) is not int for number in numbers
+    ):
         raise ValueError("reviewer_numbers harus berupa list No. SK integer.")
     if len(numbers) != len(set(numbers)):
         raise ValueError("No. SK pilihan tidak boleh duplikat.")
@@ -186,9 +196,13 @@ def finalize(state: State, *, evidence_enabled: bool = False) -> dict[str, Any]:
     decision = validate_decision(state.get("human_decision"), report)
     available = _selectable(report)
     final = {
-        "status": "selected_for_prototype" if decision["decision"] == "select" else "manual_review_required",
+        "status": "selected_for_prototype"
+        if decision["decision"] == "select"
+        else "manual_review_required",
         "submission": report["submission"],
-        "selected_reviewers": [available[number] for number in decision["reviewer_numbers"]],
+        "selected_reviewers": [
+            available[number] for number in decision["reviewer_numbers"]
+        ],
         "editor": decision["editor"],
         "notes": decision["notes"],
         "coi_status": "not_checked",
@@ -223,19 +237,29 @@ def build_graph(
     automatically. Without a client it reports needs_review instead of calling
     a provider. The module-level Studio graph stays in baseline mode.
     """
-    default = Path(__file__).resolve().parents[3] / "document/reviewer-matching/data/publications.sqlite3"
-    location = Path(database) if database is not None else Path(os.environ.get("REVIEWER_PUBLICATIONS_DATABASE", str(default)))
+    default = (
+        Path(__file__).resolve().parents[3]
+        / "document/reviewer-matching/data/publications.sqlite3"
+    )
+    location = (
+        Path(database)
+        if database is not None
+        else Path(os.environ.get("REVIEWER_PUBLICATIONS_DATABASE", str(default)))
+    )
     for name, value in (("top_k", top_k), ("evidence_k", evidence_k)):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
     if reviewers is not None and (
-        not isinstance(reviewers, list) or any(type(number) is not int for number in reviewers)
+        not isinstance(reviewers, list)
+        or any(type(number) is not int for number in reviewers)
     ):
         raise ValueError("reviewers must be a list of integer No. SK identifiers")
     selected = list(reviewers) if reviewers is not None else None
     if evidence_mode not in ("off", "agent"):
         raise ValueError("evidence_mode must be off or agent")
-    if decision_runnable is not None and not isinstance(decision_runnable, DecisionClient):
+    if decision_runnable is not None and not isinstance(
+        decision_runnable, DecisionClient
+    ):
         raise ValueError("decision_runnable must be an explicit trusted DecisionClient")
     if evidence_limits is not None and not isinstance(evidence_limits, EvidenceLimits):
         raise ValueError("evidence_limits must be a validated EvidenceLimits object")
@@ -248,17 +272,27 @@ def build_graph(
             if evidence_enabled:
                 snapshot = read_ranking_snapshot(location)
                 report = generate_report_from_snapshot(
-                    snapshot, state["submission"], top_k=top_k,
-                    evidence_k=evidence_k, reviewers=selected,
+                    snapshot,
+                    state["submission"],
+                    top_k=top_k,
+                    evidence_k=evidence_k,
+                    reviewers=selected,
                 )
                 run_id = state.get("evidence_run_id") or uuid4().hex
                 return {
-                    "report": report, "evidence_run_id": run_id, "evidence_report": None,
-                    "evidence_snapshot": build_evidence_snapshot(snapshot, report, run_id=run_id),
+                    "report": report,
+                    "evidence_run_id": run_id,
+                    "evidence_report": None,
+                    "evidence_snapshot": build_evidence_snapshot(
+                        snapshot, report, run_id=run_id
+                    ),
                 }
             report = generate_report(
-                location, state["submission"], top_k=top_k,
-                evidence_k=evidence_k, reviewers=selected,
+                location,
+                state["submission"],
+                top_k=top_k,
+                evidence_k=evidence_k,
+                reviewers=selected,
             )
         except (OSError, sqlite3.Error, ValueError) as error:
             raise ValueError(
@@ -271,13 +305,21 @@ def build_graph(
         snapshot = state.get("evidence_snapshot")
         if not isinstance(snapshot, dict):
             raise ValueError("Snapshot bukti belum tersedia.")
-        result = await run_evidence_agent(_report(state), snapshot, decision_runnable, policy)
+        result = await run_evidence_agent(
+            _report(state), snapshot, decision_runnable, policy
+        )
         return {"evidence_report": result}
 
-    workflow: StateGraph[State, None, Input, State] = StateGraph(State, input_schema=Input)
-    workflow.add_node("validate_input", partial(validate_input, evidence_enabled=evidence_enabled))
+    workflow: StateGraph[State, None, Input, State] = StateGraph(
+        State, input_schema=Input
+    )
+    workflow.add_node(
+        "validate_input", partial(validate_input, evidence_enabled=evidence_enabled)
+    )
     workflow.add_node("rank_reviewers", rank_reviewers)
-    workflow.add_node("human_review", partial(human_review, evidence_enabled=evidence_enabled))
+    workflow.add_node(
+        "human_review", partial(human_review, evidence_enabled=evidence_enabled)
+    )
     workflow.add_node("finalize", partial(finalize, evidence_enabled=evidence_enabled))
     if evidence_enabled:
         workflow.add_node("prepare_evidence", prepare_evidence)

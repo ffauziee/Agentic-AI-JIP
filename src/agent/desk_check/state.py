@@ -9,18 +9,24 @@ from typing_extensions import TypedDict
 from .schemas import DeskCheckAssessment, DeskCheckReport, RuleCheckResults, Submission
 
 
+class Input(TypedDict):
+    """Accept manuscript data while keeping computed results internal."""
+
+    submission: Submission
+
+
 class State(TypedDict, total=False):
     """Keep Desk Check state independent from other editorial workflows."""
 
     submission: Submission
-    rule_results: RuleCheckResults
+    rule_results: RuleCheckResults | None
     context: str
-    assessment: DeskCheckAssessment
-    report: DeskCheckReport
+    assessment: DeskCheckAssessment | None
+    report: DeskCheckReport | None
     decision: str
     notes: str
-    final: DeskCheckReport
+    final: DeskCheckReport | None
 
 
-StateGraphType = StateGraph[State, None, State, State]
-CompiledStateGraphType = CompiledStateGraph[State, None, State, State]
+StateGraphType = StateGraph[State, None, Input, State]
+CompiledStateGraphType = CompiledStateGraph[State, None, Input, State]

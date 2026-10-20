@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agent.desk_check.rules import normalize_scope_areas, run_deterministic_checks
 from agent.desk_check.schemas import (
     Author,
@@ -302,3 +304,43 @@ def test_normalize_scope_areas_maps_free_text() -> None:
 
 def test_normalize_scope_areas_empty() -> None:
     assert normalize_scope_areas([]) == []
+
+
+@pytest.mark.parametrize("label", ["Blockchain", "Training", "Revision", "Databases"])
+def test_normalize_scope_areas_does_not_match_keyword_fragments(label: str) -> None:
+    assert normalize_scope_areas([label]) == []
+
+
+@pytest.mark.parametrize("area", list(ScopeArea))
+def test_normalize_scope_areas_preserves_canonical_labels(area: ScopeArea) -> None:
+    assert normalize_scope_areas([f"  {area.value.upper()}  "]) == [area]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("AI-assisted image processing", [ScopeArea.AI_DATA_ANALYTICS, ScopeArea.IMAGE_PROCESSING]),
+        ("MACHINE   LEARNING", [ScopeArea.AI_DATA_ANALYTICS]),
+        ("Computer Networks", [ScopeArea.NETWORK_ENGINEERING]),
+        ("Computer Networking", [ScopeArea.NETWORK_ENGINEERING]),
+        ("Cybersecurity", [ScopeArea.NETWORK_ENGINEERING]),
+        ("Design of Information Systems", [ScopeArea.APPLIED_COMPUTING]),
+        ("Software Applications", [ScopeArea.APPLIED_COMPUTING]),
+        ("Medical Images", [ScopeArea.IMAGE_PROCESSING]),
+        ("Supply Chain Management", [ScopeArea.APPLIED_COMPUTING]),
+    ],
+)
+def test_normalize_scope_areas_matches_words_and_phrases(
+    label: str, expected: list[ScopeArea]
+) -> None:
+    assert normalize_scope_areas([label]) == expected
+
+
+def test_normalize_scope_areas_preserves_first_match_order_without_duplicates() -> None:
+    assert normalize_scope_areas(
+        ["Computer Networks", "AI", "CNN", "Artificial Intelligence", "Image Processing"]
+    ) == [
+        ScopeArea.NETWORK_ENGINEERING,
+        ScopeArea.AI_DATA_ANALYTICS,
+        ScopeArea.IMAGE_PROCESSING,
+    ]

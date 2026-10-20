@@ -5,15 +5,26 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, StateSnapshot
 
+from agent.desk_check.graph import (
+    deterministic_checks,
+    finalize,
+    human_review,
+    llm_assess,
+    merge_report,
+    retrieve_guidelines,
+)
 from agent.desk_check.schemas import (
     Author,
     DeskCheckAssessment,
     DeskCheckReport,
     Submission,
 )
+from agent.desk_check.state import CompiledStateGraphType, State
 from agent.graph import build_graph
 
 pytestmark = pytest.mark.anyio
@@ -229,3 +240,190 @@ async def test_hitl_accepts_every_documented_editorial_decision(
 
     assert resumed["final"].status == decision
     assert resumed["notes"] == f"Catatan {decision}."
+
+
+async def _approved_checkpoint(
+    graph: CompiledStateGraphType, config: RunnableConfig
+) -> StateSnapshot:
+    await graph.ainvoke({"submission": _submission()}, config=config)
+    await graph.ainvoke(
+        Command(resume={"decision": "approved", "notes": "Catatan naskah A."}),
+        config=config,
+    )
+    snapshot = await graph.aget_state(config)
+    assert snapshot.values["final"].submission_id == "t1"
+    assert snapshot.values["final"].status == "approved"
+    return snapshot
+
+
+@pytest.mark.parametrize("json_input", [False, True])
+@pytest.mark.parametrize("submission_id", ["t1", "t2"])
+async def test_new_submission_clears_previous_decision_and_preserves_history(
+    monkeypatch: pytest.MonkeyPatch, json_input: bool, submission_id: str
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    graph = build_graph(checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "new-submission"}}
+    previous = await _approved_checkpoint(graph, config)
+    submission = _submission().model_copy(
+        update={"submission_id": submission_id, "title": "Analisis Jaringan Naskah B"}
+    )
+
+    pending = await graph.ainvoke(
+        {"submission": submission.model_dump() if json_input else submission},
+        config=config,
+    )
+
+    assert pending["final"] is None
+    assert pending["decision"] == "pending"
+    assert pending["notes"] == ""
+    assert pending["report"].submission_id == submission_id
+    assert pending["report"].status == "pending"
+    assert pending["__interrupt__"]
+    historical = await graph.aget_state(previous.config)
+    assert historical.values["submission"].title == _submission().title
+    assert historical.values["final"].status == "approved"
+    assert historical.values["notes"] == "Catatan naskah A."
+
+    interrupt_id = pending["__interrupt__"][0].id
+    completed = await graph.ainvoke(
+        Command(resume={interrupt_id: {
+            "decision": "request_revision", "notes": "Catatan naskah B.",
+        }}),
+        config=config,
+    )
+    assert completed["final"].submission_id == submission_id
+    assert completed["final"].status == "request_revision"
+    assert completed["notes"] == "Catatan naskah B."
+
+
+async def test_submission_input_cannot_supply_results_or_editorial_decisions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    graph = build_graph(checkpointer=InMemorySaver())
+    assert set(graph.get_input_jsonschema()["properties"]) == {"submission"}
+    pending = await graph.ainvoke(
+        {
+            "submission": _submission().model_dump(),
+            "rule_results": {"injected": True},
+            "context": "INJECTED_CONTEXT",
+            "assessment": {"scope_match": False, "reasoning": "INJECTED_ASSESSMENT"},
+            "report": {"status": "approved", "injected": True},
+            "decision": "approved",
+            "notes": "INJECTED_NOTES",
+            "final": {"status": "approved", "injected": True},
+        },
+        config={"configurable": {"thread_id": "injected-results"}},
+    )
+    assert pending["final"] is None
+    assert pending["decision"] == "pending"
+    assert pending["notes"] == ""
+    assert pending["context"] != "INJECTED_CONTEXT"
+    assert pending["assessment"].scope_match is True
+    assert pending["report"].status == "pending"
+    assert pending["__interrupt__"]
+
+
+async def test_invalid_new_submission_clears_old_results_before_validation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    graph = build_graph(checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "invalid-new-submission"}}
+    await _approved_checkpoint(graph, config)
+
+    with pytest.raises(ValueError):
+        await graph.ainvoke({"submission": {"submission_id": "t2"}}, config=config)
+
+    current = await graph.aget_state(config)
+    for field in ("rule_results", "assessment", "report", "final"):
+        assert current.values[field] is None
+    assert current.values["context"] == ""
+    assert current.values["decision"] == "pending"
+    assert current.values["notes"] == ""
+
+
+async def test_failed_assessment_does_not_restore_previous_report_or_decision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    graph = build_graph(checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "failed-new-assessment"}}
+    await _approved_checkpoint(graph, config)
+
+    def unavailable_model(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("SYNTHETIC assessment unavailable")
+
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", unavailable_model)
+    submission = _submission().model_copy(update={"submission_id": "t2"})
+    with pytest.raises(RuntimeError, match="SYNTHETIC assessment unavailable"):
+        await graph.ainvoke({"submission": submission}, config=config)
+
+    current = await graph.aget_state(config)
+    assert current.values["submission"].submission_id == "t2"
+    assert current.values["rule_results"] is not None
+    for field in ("assessment", "report", "final"):
+        assert current.values[field] is None
+    assert current.values["decision"] == "pending"
+    assert current.values["notes"] == ""
+
+
+async def test_new_input_replaces_a_pending_review_without_carrying_its_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    graph = build_graph(checkpointer=InMemorySaver())
+    config: RunnableConfig = {"configurable": {"thread_id": "replace-pending-review"}}
+    first = await graph.ainvoke({"submission": _submission()}, config=config)
+    submission = _submission().model_copy(update={"submission_id": "t2"})
+    second = await graph.ainvoke({"submission": submission}, config=config)
+    assert second["final"] is None
+    assert second["report"].submission_id == "t2"
+    interrupt_id = second["__interrupt__"][0].id
+    assert interrupt_id != first["__interrupt__"][0].id
+
+    completed = await graph.ainvoke(
+        Command(resume={interrupt_id: {"decision": "approved", "notes": "Naskah B."}}),
+        config=config,
+    )
+    assert completed["final"].submission_id == "t2"
+    assert completed["notes"] == "Naskah B."
+
+
+async def test_checkpoint_from_previous_topology_can_resume_without_reset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("agent.desk_check.graph.get_structured_runnable", _fake_runnable)
+    checkpointer = InMemorySaver()
+    legacy: StateGraph[State, None, State, State] = StateGraph(State)
+    nodes = (
+        ("deterministic_checks", deterministic_checks),
+        ("retrieve_guidelines", retrieve_guidelines),
+        ("llm_assess", llm_assess),
+        ("merge_report", merge_report),
+        ("human_review", human_review),
+        ("finalize", finalize),
+    )
+    previous = START
+    for name, function in nodes:
+        legacy.add_node(name, function)
+        legacy.add_edge(previous, name)
+        previous = name
+    legacy.add_edge(previous, END)
+    config: RunnableConfig = {"configurable": {"thread_id": "legacy-pending-review"}}
+    pending = await legacy.compile(checkpointer=checkpointer, name="agent").ainvoke(
+        {"submission": _submission()}, config=config
+    )
+
+    updated = build_graph(checkpointer=checkpointer)
+    interrupt_id = pending["__interrupt__"][0].id
+    completed = await updated.ainvoke(
+        Command(resume={interrupt_id: {
+            "decision": "request_revision", "notes": "Resume checkpoint lama.",
+        }}),
+        config=config,
+    )
+    assert completed["report"].submission_id == "t1"
+    assert completed["final"].status == "request_revision"
+    assert completed["notes"] == "Resume checkpoint lama."

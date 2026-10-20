@@ -21,7 +21,7 @@ from .schemas import (
     RuleCheckResults,
     Submission,
 )
-from .state import State, StateGraphType
+from .state import Input, State, StateGraphType
 
 
 def _submission(state: State) -> Submission:
@@ -69,6 +69,19 @@ def _report(state: State) -> DeskCheckReport:
     if isinstance(value, DeskCheckReport):
         return value
     return DeskCheckReport.model_validate(value)
+
+
+def prepare_input(state: State) -> State:
+    """Clear active results before validating a new manuscript invocation."""
+    return {
+        "rule_results": None,
+        "context": "",
+        "assessment": None,
+        "report": None,
+        "decision": "pending",
+        "notes": "",
+        "final": None,
+    }
 
 
 def deterministic_checks(state: State) -> dict[str, Any]:
@@ -204,7 +217,8 @@ def finalize(state: State) -> dict[str, Any]:
 
 def build_desk_check_graph() -> StateGraphType:
     """Build the desk-check subgraph (uncompiled)."""
-    graph: StateGraphType = StateGraph(State)
+    graph: StateGraphType = StateGraph(State, input_schema=Input)
+    graph.add_node("prepare_input", prepare_input)
     graph.add_node("deterministic_checks", deterministic_checks)
     graph.add_node("retrieve_guidelines", retrieve_guidelines)
     graph.add_node("llm_assess", llm_assess)
@@ -212,7 +226,8 @@ def build_desk_check_graph() -> StateGraphType:
     graph.add_node("human_review", human_review)
     graph.add_node("finalize", finalize)
 
-    graph.add_edge(START, "deterministic_checks")
+    graph.add_edge(START, "prepare_input")
+    graph.add_edge("prepare_input", "deterministic_checks")
     graph.add_edge("deterministic_checks", "retrieve_guidelines")
     graph.add_edge("retrieve_guidelines", "llm_assess")
     graph.add_edge("llm_assess", "merge_report")
