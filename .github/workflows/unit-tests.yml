@@ -44,14 +44,17 @@ jobs:
         run: |
           uv pip install mypy
           uv run mypy --strict src/
+      # Keep valid Indonesian words in bilingual documentation and runtime text.
       - name: Check README spelling
         uses: codespell-project/actions-codespell@v2
         with:
           path: README.md
+          ignore_words_list: jurnal,lokal,modul,oktober,paket,sistem
       - name: Check code spelling
         uses: codespell-project/actions-codespell@v2
         with:
           path: src/
+          ignore_words_list: jurnal,lokal,modul,oktober,paket,sistem
       - name: Run tests with pytest
         run: |
           uv pip install pytest
