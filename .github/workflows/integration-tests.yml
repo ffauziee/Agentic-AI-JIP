@@ -19,6 +19,8 @@ jobs:
   integration-tests:
     name: Integration Tests
     strategy:
+      # Report both Python versions instead of cancelling 3.12 when 3.11 fails.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12"]
@@ -29,8 +31,9 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+      # setup-uv publishes no floating `v10` tag; pin the exact release.
       - name: Install uv
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
       # Sync the locked environment instead of `uv pip install`: it installs the
